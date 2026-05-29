@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Focal Effects, ANOVA, and ANCOVA Results</title>
+<style>
+  :root { --text: #232323; --muted: #666; --line: #ddd; --bg: #fafafa; --card: #fff; --soft: #f4f4f4; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; line-height: 1.55; max-width: 1100px; margin: 38px auto; padding: 0 24px 70px; color: var(--text); background: var(--bg); }
+  h1 { font-size: 30px; margin: 0 0 12px; }
+  h2 { font-size: 24px; margin-top: 42px; padding-bottom: 8px; border-bottom: 2px solid #e5e5e5; }
+  h3 { font-size: 20px; margin-top: 30px; }
+  h4 { font-size: 17px; margin: 20px 0 10px; }
+  p { margin: 12px 0; }
+  .subtitle { color: var(--muted); margin-bottom: 24px; }
+  .toc { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; margin: 20px 0 30px; }
+  .toc a { color: #174ea6; text-decoration: none; }
+  .toc a:hover { text-decoration: underline; }
+  table { border-collapse: collapse; width: 100%; margin: 14px 0 18px; background: var(--card); font-size: 14px; }
+  th, td { border: 1px solid var(--line); padding: 9px 10px; text-align: left; vertical-align: top; }
+  th { background: #f1f1f1; font-weight: 650; }
+  tr:nth-child(even) td { background: #fbfbfb; }
+  details { margin: 14px 0 20px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  summary { cursor: pointer; padding: 12px 14px; font-weight: 650; background: var(--soft); }
+  pre { margin: 0; padding: 16px; overflow-x: auto; background: #282c34; color: #f8f8f2; font-size: 13px; line-height: 1.45; white-space: pre; }
+  .interpretation { background: #fffdf2; border-left: 4px solid #e0bd39; padding: 10px 14px; margin: 14px 0 20px; }
+  .major { margin-top: 26px; }
+  .minor-card { margin: 20px 0 28px; padding-top: 2px; }
+  .note { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>Focal Effects, ANOVA, and ANCOVA Results</h1>
+<p class="subtitle">Organized report with code/output collapsed and result tables visible.</p>
+
+<nav class="toc">
+  <strong>Contents</strong>
+  <ol>
+    <li><a href="#anova">ANOVA Tables</a>
+      <ol>
+        <li><a href="#anova-focal">Focal Two-Way Directional Effects</a></li>
+      </ol>
+    </li>
+    <li><a href="#ancova">ANCOVA Tables</a>
+      <ol>
+        <li><a href="#ancova-focal">Focal Two-Way Directional Effects</a></li>
+      </ol>
+    </li>
+  </ol>
+</nav>
+
+<section id="anova" class="major">
+<h2>1. ANOVA Tables</h2>
+<details><summary>Show R code and full ANOVA output</summary><pre><code>&gt; # Loyalty ANOVA table
+&gt; loyalty_anova_table &lt;- as.data.frame(loyalty_anova) %&gt;%
++     rownames_to_column(&quot;Effect&quot;) %&gt;%
++     rename(
++         SS = `Sum Sq`,
++         df = Df,
++         F = `F value`,
++         p = `Pr(&gt;F)`
++     )
+&gt; 
+&gt; loyalty_eta &lt;- effectsize::eta_squared(loyalty_anova, partial = TRUE) %&gt;%
++     as.data.frame() %&gt;%
++     rename(
++         Effect = Parameter,
++         partial_eta_sq = Eta2_partial
++     )
+Type 3 ANOVAs only give sensible and informative results when covariates are mean-centered and
+  factors are coded with orthogonal contrasts (such as those produced by `contr.sum`,
+  `contr.poly`, or `contr.helmert`, but *not* by the default `contr.treatment`).
+&gt; 
+&gt; loyalty_final_anova_table &lt;- loyalty_anova_table %&gt;%
++     left_join(loyalty_eta, by = &quot;Effect&quot;)
+&gt; 
+&gt; loyalty_final_anova_table
+                                        Effect          SS  df            F             p
+1                                  (Intercept) 4722.975553   1 4958.3714801 7.001826e-215
+2                                 ability_cond   48.466249   2   25.4409182  4.515070e-11
+3                             benevolence_cond  223.750319   1  234.9021692  2.618122e-41
+4                               integrity_cond  132.386688   1  138.9849193  2.061075e-27
+5                ability_cond:benevolence_cond    1.559324   2    0.8185209  4.418893e-01
+6                  ability_cond:integrity_cond    3.499541   2    1.8369800  1.607634e-01
+7              benevolence_cond:integrity_cond    7.683124   1    8.0660553  4.762240e-03
+8 ability_cond:benevolence_cond:integrity_cond    2.081293   2    1.0925130  3.364638e-01
+9                                    Residuals  348.624354 366           NA            NA
+  partial_eta_sq   CI      CI_low CI_high
+1             NA   NA          NA      NA
+2    0.122053378 0.95 0.072422332       1
+3    0.390915828 0.95 0.330026392       1
+4    0.275225881 0.95 0.214179052       1
+5    0.004452875 0.95 0.000000000       1
+6    0.009938379 0.95 0.000000000       1
+7    0.021563184 0.95 0.003815332       1
+8    0.005934587 0.95 0.000000000       1
+9             NA   NA          NA      NA
+&gt; # Organizational commitment ANOVA table
+&gt; org_commit_anova_table &lt;- as.data.frame(org_commit_anova) %&gt;%
++     rownames_to_column(&quot;Effect&quot;) %&gt;%
++     rename(
++         SS = `Sum Sq`,
++         df = Df,
++         F = `F value`,
++         p = `Pr(&gt;F)`
++     )
+&gt; 
+&gt; org_commit_eta &lt;- effectsize::eta_squared(org_commit_anova, partial = TRUE) %&gt;%
++     as.data.frame() %&gt;%
++     rename(
++         Effect = Parameter,
++         partial_eta_sq = Eta2_partial
++     )
+Type 3 ANOVAs only give sensible and informative results when covariates are mean-centered and
+  factors are coded with orthogonal contrasts (such as those produced by `contr.sum`,
+  `contr.poly`, or `contr.helmert`, but *not* by the default `contr.treatment`).
+&gt; 
+&gt; org_commit_final_anova_table &lt;- org_commit_anova_table %&gt;%
++     left_join(org_commit_eta, by = &quot;Effect&quot;)
+&gt; 
+&gt; org_commit_final_anova_table
+                                        Effect           SS  df            F             p
+1                                  (Intercept) 6.607980e+03   1 3.619876e+03 7.275705e-192
+2                                 ability_cond 3.909882e+01   2 1.070924e+01  3.020213e-05
+3                             benevolence_cond 9.409766e+01   1 5.154705e+01  3.927251e-12
+4                               integrity_cond 3.005131e+01   1 1.646222e+01  6.069531e-05
+5                ability_cond:benevolence_cond 6.189260e+00   2 1.695250e+00  1.849914e-01
+6                  ability_cond:integrity_cond 4.987622e+00   2 1.366119e+00  2.563926e-01
+7              benevolence_cond:integrity_cond 3.458996e-02   1 1.894851e-02  8.905899e-01
+8 ability_cond:benevolence_cond:integrity_cond 6.836757e-01   2 1.872601e-01  8.293075e-01
+9                                    Residuals 6.681225e+02 366           NA            NA
+  partial_eta_sq   CI     CI_low CI_high
+1             NA   NA         NA      NA
+2   5.528513e-02 0.95 0.02121365       1
+3   1.234521e-01 0.95 0.07565376       1
+4   4.304273e-02 0.95 0.01538468       1
+5   9.178633e-03 0.95 0.00000000       1
+6   7.409817e-03 0.95 0.00000000       1
+7   5.176921e-05 0.95 0.00000000       1
+8   1.022233e-03 0.95 0.00000000       1
+9             NA   NA         NA      NA</code></pre></details>
+
+<h3>Loyalty to supervisor ANOVA</h3>
+<table>
+<thead><tr><th>Effect</th><th>SS</th><th>df</th><th>F</th><th>p</th><th>partial eta squared</th></tr></thead>
+<tbody>
+<tr><td>ability_cond</td><td>48.47</td><td>2</td><td>25.44</td><td>&lt; .0001</td><td>0.122</td></tr>
+<tr><td>benevolence_cond</td><td>223.75</td><td>1</td><td>234.90</td><td>&lt; .0001</td><td>0.391</td></tr>
+<tr><td>integrity_cond</td><td>132.39</td><td>1</td><td>138.98</td><td>&lt; .0001</td><td>0.275</td></tr>
+<tr><td>ability_cond:benevolence_cond</td><td>1.56</td><td>2</td><td>0.82</td><td>0.4419</td><td>0.004</td></tr>
+<tr><td>ability_cond:integrity_cond</td><td>3.50</td><td>2</td><td>1.84</td><td>0.1608</td><td>0.010</td></tr>
+<tr><td>benevolence_cond:integrity_cond</td><td>7.68</td><td>1</td><td>8.07</td><td>0.0048</td><td>0.022</td></tr>
+<tr><td>ability_cond:benevolence_cond:integrity_cond</td><td>2.08</td><td>2</td><td>1.09</td><td>0.3365</td><td>0.006</td></tr>
+<tr><td>Residuals</td><td>348.62</td><td>366</td><td></td><td></td><td></td></tr>
+</tbody></table>
+<p class="interpretation">The loyalty ANOVA shows significant main effects of ability, benevolence, and integrity. The benevolence × integrity interaction is also significant. The ability × benevolence interaction, ability × integrity interaction, and three-way interaction are not significant.</p>
+
+<h3>Organizational commitment ANOVA</h3>
+<table>
+<thead><tr><th>Effect</th><th>SS</th><th>df</th><th>F</th><th>p</th><th>partial eta squared</th></tr></thead>
+<tbody>
+<tr><td>ability_cond</td><td>39.10</td><td>2</td><td>10.71</td><td>&lt; .0001</td><td>0.055</td></tr>
+<tr><td>benevolence_cond</td><td>94.10</td><td>1</td><td>51.55</td><td>&lt; .0001</td><td>0.123</td></tr>
+<tr><td>integrity_cond</td><td>30.05</td><td>1</td><td>16.46</td><td>&lt; .0001</td><td>0.043</td></tr>
+<tr><td>ability_cond:benevolence_cond</td><td>6.19</td><td>2</td><td>1.70</td><td>0.1850</td><td>0.009</td></tr>
+<tr><td>ability_cond:integrity_cond</td><td>4.99</td><td>2</td><td>1.37</td><td>0.2564</td><td>0.007</td></tr>
+<tr><td>benevolence_cond:integrity_cond</td><td>0.03</td><td>1</td><td>0.02</td><td>0.8906</td><td>&lt; 0.001</td></tr>
+<tr><td>ability_cond:benevolence_cond:integrity_cond</td><td>0.68</td><td>2</td><td>0.19</td><td>0.8293</td><td>0.001</td></tr>
+<tr><td>Residuals</td><td>668.12</td><td>366</td><td></td><td></td><td></td></tr>
+</tbody></table>
+<p class="interpretation">The organizational commitment ANOVA shows significant main effects of ability, benevolence, and integrity. None of the two-way or three-way interactions are statistically significant.</p>
+
+<h3 id="anova-focal">Focal Two-Way Directional Effects</h3>
+<p class="note">These tables show where the benevolence or integrity effect is strongest across ability conditions in the ANOVA/simple-effect models.</p>
+<h3>Loyalty to supervisor</h3>
+<details><summary>Show R output for directional_loyalty</summary><pre><code>&gt; directional_loyalty
+                     DV Focal_effect ability_cond positive_effect        SE  df   t.ratio      p.value
+1 Loyalty to supervisor  Benevolence          low       1.4307636 0.1773790 366  8.066138 1.047762e-14
+2 Loyalty to supervisor  Benevolence      control       1.5351397 0.1821240 366  8.429092 8.098844e-16
+3 Loyalty to supervisor  Benevolence         high       1.7409975 0.1722877 366 10.105177 2.449010e-21
+4 Loyalty to supervisor    Integrity          low       0.9384845 0.1773790 366  5.290843 2.101366e-07
+5 Loyalty to supervisor    Integrity      control       1.4097256 0.1821240 366  7.740473 9.768303e-14
+6 Loyalty to supervisor    Integrity         high       1.2723467 0.1722877 366  7.385013 1.038641e-12</code></pre></details>
+<table>
+<thead><tr><th>DV</th><th>Focal effect</th><th>Ability</th><th>Positive effect</th><th>SE</th><th>df</th><th>t.ratio</th><th>p.value</th></tr></thead>
+<tbody>
+<tr><td>Loyalty to supervisor</td><td>Benevolence</td><td>Low</td><td>1.43</td><td>0.18</td><td>366</td><td>8.07</td><td>&lt; .0001</td></tr>
+<tr><td>Loyalty to supervisor</td><td>Benevolence</td><td>Control</td><td>1.54</td><td>0.18</td><td>366</td><td>8.43</td><td>&lt; .0001</td></tr>
+<tr><td>Loyalty to supervisor</td><td>Benevolence</td><td>High</td><td>1.74</td><td>0.17</td><td>366</td><td>10.11</td><td>&lt; .0001</td></tr>
+<tr><td>Loyalty to supervisor</td><td>Integrity</td><td>Low</td><td>0.94</td><td>0.18</td><td>366</td><td>5.29</td><td>&lt; .0001</td></tr>
+<tr><td>Loyalty to supervisor</td><td>Integrity</td><td>Control</td><td>1.41</td><td>0.18</td><td>366</td><td>7.74</td><td>&lt; .0001</td></tr>
+<tr><td>Loyalty to supervisor</td><td>Integrity</td><td>High</td><td>1.27</td><td>0.17</td><td>366</td><td>7.39</td><td>&lt; .0001</td></tr>
+</tbody></table>
+<p class="interpretation">For loyalty to supervisor, all focal effects are positive and statistically significant. The benevolence effect is directionally strongest under high ability. The integrity effect is positive at all ability levels, but the largest estimate appears in the control condition rather than the high-ability condition.</p>
+
+<h3>Organizational commitment</h3>
+<details><summary>Show R output for directional_org</summary><pre><code>&gt; directional_org
+                         DV Focal_effect ability_cond positive_effect        SE  t.ratio      p.value
+1 Organizational commitment  Benevolence          low       0.9516545 0.2455565 3.875501 1.260809e-04
+2 Organizational commitment  Benevolence      control       0.7379527 0.2521252 2.926929 3.637106e-03
+3 Organizational commitment  Benevolence         high       1.3628011 0.2385082 5.713853 2.291058e-08
+4 Organizational commitment    Integrity          low       0.7614768 0.2455565 3.101025 2.078071e-03
+5 Organizational commitment    Integrity      control       0.7135625 0.2521252 2.830191 4.908649e-03
+6 Organizational commitment    Integrity         high       0.2499440 0.2385082 1.047947 2.953546e-01</code></pre></details>
+<table>
+<thead><tr><th>DV</th><th>Focal effect</th><th>Ability</th><th>Positive effect</th><th>SE</th><th>t.ratio</th><th>p.value</th></tr></thead>
+<tbody>
+<tr><td>Organizational commitment</td><td>Benevolence</td><td>Low</td><td>0.95</td><td>0.25</td><td>3.88</td><td>0.0001</td></tr>
+<tr><td>Organizational commitment</td><td>Benevolence</td><td>Control</td><td>0.74</td><td>0.25</td><td>2.93</td><td>0.0036</td></tr>
+<tr><td>Organizational commitment</td><td>Benevolence</td><td>High</td><td>1.36</td><td>0.24</td><td>5.71</td><td>&lt; .0001</td></tr>
+<tr><td>Organizational commitment</td><td>Integrity</td><td>Low</td><td>0.76</td><td>0.25</td><td>3.10</td><td>0.0021</td></tr>
+<tr><td>Organizational commitment</td><td>Integrity</td><td>Control</td><td>0.71</td><td>0.25</td><td>2.83</td><td>0.0049</td></tr>
+<tr><td>Organizational commitment</td><td>Integrity</td><td>High</td><td>0.25</td><td>0.24</td><td>1.05</td><td>0.2954</td></tr>
+</tbody></table>
+<p class="interpretation">For organizational commitment, benevolence is positive and statistically significant at all ability levels, with the strongest estimate under high ability. Integrity is positive and significant under low and control ability, but not under high ability.</p>
+
+<details>
+<summary>Extra details: Effects within each ability level</summary>
+
+<section class="minor-card">
+<h4>Loyalty: Benevolence effect within each ability level</h4>
+<details><summary>Show R code and full console output</summary><pre><code>&gt; loyalty_ben_effects &lt;- contrast(
++     loyalty_ben_emm,
++     method = list(&quot;High benevolence - Low benevolence&quot; = c(-1, 1))
++ ) %&gt;%
++     as.data.frame()
+&gt; 
+&gt; loyalty_ben_effects
+ability_cond = low:
+ contrast                           estimate        SE  df t.ratio p.value
+ High benevolence - Low benevolence 1.430764 0.1773790 366   8.066  &lt;.0001
+
+ability_cond = control:
+ contrast                           estimate        SE  df t.ratio p.value
+ High benevolence - Low benevolence 1.535140 0.1821240 366   8.429  &lt;.0001
+
+ability_cond = high:
+ contrast                           estimate        SE  df t.ratio p.value
+ High benevolence - Low benevolence 1.740997 0.1722877 366  10.105  &lt;.0001
+
+Results are averaged over the levels of: integrity_cond
+&gt; loyalty_ben_emm &lt;- emmeans(
++     loyalty_model,
++     ~ benevolence_cond | ability_cond
++ )
+NOTE: Results may be misleading due to involvement in interactions
+&gt; 
+&gt; loyalty_ben_effects &lt;- contrast(
++     loyalty_ben_emm,
++     method = list(&quot;High benevolence - Low benevolence&quot; = c(-1, 1))
++ ) %&gt;%
++     as.data.frame()
+&gt; 
+&gt; loyalty_ben_effects
+ability_cond = low:
+ contrast                           estimate        SE  df t.ratio p.value
+ High benevolence - Low benevolence 1.430764 0.1773790 366   8.066  &lt;.0001
+
+ability_cond = control:
+ contrast                           estimate        SE  df t.ratio p.value
+ High benevolence - Low benevolence 1.535140 0.1821240 366   8.429  &lt;.0001
+
+ability_cond = high:
+ contrast                           estimate        SE  df t.ratio p.value
+ High benevolence - Low benevolence 1.740997 0.1722877 366  10.105  &lt;.0001
+
+Results are averaged over the levels of: integrity_cond</code></pre></details>
+<table>
+<thead><tr><th>Ability</th><th>High benevolence - Low benevolence</th><th>SE</th><th>df</th><th>t.ratio</th><th>p.value</th></tr></thead>
+<tbody>
+<tr><td>Low</td><td>1.43</td><td>0.18</td><td>366</td><td>8.07</td><td>&lt; .0001</td></tr>
+<tr><td>Control</td><td>1.54</td><td>0.18</td><td>366</td><td>8.43</td><td>&lt; .0001</td></tr>
+<tr><td>High</td><td>1.74</td><td>0.17</td><td>366</td><td>10.11</td><td>&lt; .0001</td></tr>
+</tbody></table>
+<p class="interpretation">The benevolence effect on loyalty is positive and significant at all ability levels, with the largest estimate under high ability.</p>
+</section>
+
+
+<section class="minor-card">
+<h4>Loyalty: Integrity effect within each ability level</h4>
+<details><summary>Show R code and full console output</summary><pre><code>&gt; loyalty_int_emm &lt;- emmeans(
++     loyalty_model,
++     ~ integrity_cond | ability_cond
++ )
+NOTE: Results may be misleading due to involvement in interactions
+&gt; 
+&gt; loyalty_int_effects &lt;- contrast(
++     loyalty_int_emm,
++     method = list(&quot;High integrity - Low integrity&quot; = c(-1, 1))
++ ) %&gt;%
++     as.data.frame()
+&gt; 
+&gt; loyalty_int_effects
+ability_cond = low:
+ contrast                        estimate        SE  df t.ratio p.value
+ High integrity - Low integrity 0.9384845 0.1773790 366   5.291  &lt;.0001
+
+ability_cond = control:
+ contrast                        estimate        SE  df t.ratio p.value
+ High integrity - Low integrity 1.4097256 0.1821240 366   7.740  &lt;.0001
+
+ability_cond = high:
+ contrast                        estimate        SE  df t.ratio p.value
+ High integrity - Low integrity 1.2723467 0.1722877 366   7.385  &lt;.0001
+
+Results are averaged over the levels of: benevolence_cond</code></pre></details>
+<table>
+<thead><tr><th>Ability</th><th>High integrity - Low integrity</th><th>SE</th><th>df</th><th>t.ratio</th><th>p.value</th></tr></thead>
+<tbody>
+<tr><td>Low</td><td>0.94</td><td>0.18</td><td>366</td><td>5.29</td><td>&lt; .0001</td></tr>
+<tr><td>Control</td><td>1.41</td><td>0.18</td><td>366</td><td>7.74</td><td>&lt; .0001</td></tr>
+<tr><td>High</td><td>1.27</td><td>0.17</td><td>366</td><td>7.39</td><td>&lt; .0001</td></tr>
+</tbody></table>
+<p class="interpretation">The integrity effect on loyalty is positive and significant at all ability levels. The estimate is larger under high ability than low ability, but largest in the control condition.</p>
+</section>
+
+
+<section class="minor-card">
+<h4>Organizational commitment: Benevolence effect within each ability level</h4>
+<details><summary>Show R code and full console output</summary><pre><code>&gt; org_ben_effects &lt;- contrast(
++     org_ben_emm,
++     method = list(&quot;High benevolence - Low benevolence&quot; = c(-1, 1))
++ ) %&gt;%
++     as.data.frame()
+&gt; 
+&gt; org_ben_effects
+ability_cond = low:
+ contrast                            estimate        SE  df t.ratio p.value
+ High benevolence - Low benevolence 0.9516545 0.2455565 366   3.876  0.0001
+
+ability_cond = control:
+ contrast                            estimate        SE  df t.ratio p.value
+ High benevolence - Low benevolence 0.7379527 0.2521252 366   2.927  0.0036
+
+ability_cond = high:
+ contrast                            estimate        SE  df t.ratio p.value
+ High benevolence - Low benevolence 1.3628011 0.2385083 366   5.714  &lt;.0001
+
+Results are averaged over the levels of: integrity_cond</code></pre></details>
+<table>
+<thead><tr><th>Ability</th><th>High benevolence - Low benevolence</th><th>SE</th><th>df</th><th>t.ratio</th><th>p.value</th></tr></thead>
+<tbody>
+<tr><td>Low</td><td>0.95</td><td>0.25</td><td>366</td><td>3.88</td><td>0.0001</td></tr>
+<tr><td>Control</td><td>0.74</td><td>0.25</td><td>366</td><td>2.93</td><td>0.0036</td></tr>
+<tr><td>High</td><td>1.36</td><td>0.24</td><td>366</td><td>5.71</td><td>&lt; .0001</td></tr>
+</tbody></table>
+<p class="interpretation">The benevolence effect on organizational commitment is positive and significant at all ability levels, with the largest estimate under high ability.</p>
+</section>
+
+
+<section class="minor-card">
+<h4>Organizational commitment: Integrity effect within each ability level</h4>
+<details><summary>Show R code and full console output</summary><pre><code>&gt; org_int_emm &lt;- emmeans(
++     org_commit_model,
++     ~ integrity_cond | ability_cond
++ )
+NOTE: Results may be misleading due to involvement in interactions
+&gt; 
+&gt; org_int_effects &lt;- contrast(
++     org_int_emm,
++     method = list(&quot;High integrity - Low integrity&quot; = c(-1, 1))
++ ) %&gt;%
++     as.data.frame()
+&gt; 
+&gt; org_int_effects
+ability_cond = low:
+ contrast                        estimate        SE  df t.ratio p.value
+ High integrity - Low integrity 0.7614768 0.2455565 366   3.101  0.0021
+
+ability_cond = control:
+ contrast                        estimate        SE  df t.ratio p.value
+ High integrity - Low integrity 0.7135625 0.2521252 366   2.830  0.0049
+
+ability_cond = high:
+ contrast                        estimate        SE  df t.ratio p.value
+ High integrity - Low integrity 0.2499440 0.2385083 366   1.048  0.2954
+
+Results are averaged over the levels of: benevolence_cond</code></pre></details>
+<table>
+<thead><tr><th>Ability</th><th>High integrity - Low integrity</th><th>SE</th><th>df</th><th>t.ratio</th><th>p.value</th></tr></thead>
+<tbody>
+<tr><td>Low</td><td>0.76</td><td>0.25</td><td>366</td><td>3.10</td><td>0.0021</td></tr>
+<tr><td>Control</td><td>0.71</td><td>0.25</td><td>366</td><td>2.83</td><td>0.0049</td></tr>
+<tr><td>High</td><td>0.25</td><td>0.24</td><td>366</td><td>1.05</td><td>0.2954</td></tr>
+</tbody></table>
+<p class="interpretation">The integrity effect on organizational commitment is positive and significant under low and control ability, but not significant under high ability.</p>
+</section>
+
+</details>
+</section>
+
+<section id="ancova" class="major">
+<h2>2. ANCOVA Tables</h2>
+<details><summary>Show ANCOVA R code</summary><pre><code># ==================================================
+# ANCOVA: 3 x 2 x 2 models with the other DV as covariate
+# ==================================================
+
+library(dplyr)
+library(car)
+library(effectsize)
+library(emmeans)
+library(tibble)
+library(tidyr)
+
+# --------------------------------------------------
+# 1. Prepare variables and contrasts
+# --------------------------------------------------
+
+options(contrasts = c(&quot;contr.sum&quot;, &quot;contr.poly&quot;))
+
+df1 &lt;- df1 %&gt;%
+  mutate(
+    ability_cond = factor(ability_cond, levels = c(&quot;low&quot;, &quot;control&quot;, &quot;high&quot;)),
+    benevolence_cond = factor(benevolence_cond, levels = c(&quot;low&quot;, &quot;high&quot;)),
+    integrity_cond = factor(integrity_cond, levels = c(&quot;low&quot;, &quot;high&quot;)),
+    
+    loyalty_supervisor_composite = as.numeric(loyalty_supervisor_composite),
+    organizational_commitment_composite = as.numeric(organizational_commitment_composite)
+  )
+
+
+# ==================================================
+# 2. ANCOVA 1: Loyalty DV, controlling for commitment
+# ==================================================
+
+loyalty_ancova_model &lt;- lm(
+  loyalty_supervisor_composite ~
+    organizational_commitment_composite +
+    ability_cond * benevolence_cond * integrity_cond,
+  data = df1
+)
+
+summary(loyalty_ancova_model)
+
+loyalty_ancova &lt;- car::Anova(
+  loyalty_ancova_model,
+  type = 3
+)
+
+loyalty_ancova
+
+loyalty_eta &lt;- effectsize::eta_squared(
+  loyalty_ancova,
+  partial = TRUE
+)
+
+
+# ==================================================
+# 3. ANCOVA 2: Commitment DV, controlling for loyalty
+# ==================================================
+
+commitment_ancova_model &lt;- lm(
+  organizational_commitment_composite ~
+    loyalty_supervisor_composite +
+    ability_cond * benevolence_cond * integrity_cond,
+  data = df1
+)
+
+summary(commitment_ancova_model)
+
+commitment_ancova &lt;- car::Anova(
+  commitment_ancova_model,
+  type = 3
+)
+
+commitment_ancova
+
+commitment_eta &lt;- effectsize::eta_squared(
+  commitment_ancova,
+  partial = TRUE
+)
+
+
+# ==================================================
+# 4. Clean ANCOVA tables
+# ==================================================
+
+loyalty_ancova_table &lt;- as.data.frame(loyalty_ancova) %&gt;%
+  rownames_to_column(&quot;Effect&quot;) %&gt;%
+  rename(
+    SS = `Sum Sq`,
+    df = Df,
+    F = `F value`,
+    p = `Pr(&gt;F)`
+  )
+
+loyalty_eta_table &lt;- loyalty_eta %&gt;%
+  as.data.frame() %&gt;%
+  rename(
+    Effect = Parameter,
+    partial_eta_sq = Eta2_partial
+  )
+
+loyalty_final_ancova_table &lt;- loyalty_ancova_table %&gt;%
+  left_join(loyalty_eta_table, by = &quot;Effect&quot;) %&gt;%
+  filter(Effect != &quot;(Intercept)&quot;)
+
+loyalty_final_ancova_table
+
+
+commitment_ancova_table &lt;- as.data.frame(commitment_ancova) %&gt;%
+  rownames_to_column(&quot;Effect&quot;) %&gt;%
+  rename(
+    SS = `Sum Sq`,
+    df = Df,
+    F = `F value`,
+    p = `Pr(&gt;F)`
+  )
+
+commitment_eta_table &lt;- commitment_eta %&gt;%
+  as.data.frame() %&gt;%
+  rename(
+    Effect = Parameter,
+    partial_eta_sq = Eta2_partial
+  )
+
+commitment_final_ancova_table &lt;- commitment_ancova_table %&gt;%
+  left_join(commitment_eta_table, by = &quot;Effect&quot;) %&gt;%
+  filter(Effect != &quot;(Intercept)&quot;)
+
+commitment_final_ancova_table
+
+
+# ==================================================
+# 5. Adjusted means: Ability x Benevolence
+# ==================================================
+
+loyalty_ancova_ben_ability_means &lt;- as.data.frame(
+  emmeans(
+    loyalty_ancova_model,
+    ~ benevolence_cond * ability_cond
+  )
+)
+
+loyalty_ancova_ben_ability_means
+
+
+commitment_ancova_ben_ability_means &lt;- as.data.frame(
+  emmeans(
+    commitment_ancova_model,
+    ~ benevolence_cond * ability_cond
+  )
+)
+
+commitment_ancova_ben_ability_means
+
+
+# ==================================================
+# 6. Adjusted means: Ability x Integrity
+# ==================================================
+
+loyalty_ancova_int_ability_means &lt;- as.data.frame(
+  emmeans(
+    loyalty_ancova_model,
+    ~ integrity_cond * ability_cond
+  )
+)
+
+loyalty_ancova_int_ability_means
+
+
+commitment_ancova_int_ability_means &lt;- as.data.frame(
+  emmeans(
+    commitment_ancova_model,
+    ~ integrity_cond * ability_cond
+  )
+)
+
+commitment_ancova_int_ability_means
+
+
+# ==================================================
+# 7. Simple effects: Benevolence effect within each ability condition
+# ==================================================
+
+loyalty_ancova_ben_emm &lt;- emmeans(
+  loyalty_ancova_model,
+  ~ benevolence_cond | ability_cond
+)
+
+loyalty_ancova_ben_effects &lt;- contrast(
+  loyalty_ancova_ben_emm,
+  method = list(&quot;High benevolence - Low benevolence&quot; = c(-1, 1))
+) %&gt;%
+  as.data.frame()
+
+loyalty_ancova_ben_effects
+
+
+commitment_ancova_ben_emm &lt;- emmeans(
+  commitment_ancova_model,
+  ~ benevolence_cond | ability_cond
+)
+
+commitment_ancova_ben_effects &lt;- contrast(
+  commitment_ancova_ben_emm,
+  method = list(&quot;High benevolence - Low benevolence&quot; = c(-1, 1))
+) %&gt;%
+  as.data.frame()
+
+commitment_ancova_ben_effects
+
+
+# ==================================================
+# 8. Simple effects: Integrity effect within each ability condition
+# ==================================================
+
+loyalty_ancova_int_emm &lt;- emmeans(
+  loyalty_ancova_model,
+  ~ integrity_cond | ability_cond
+)
+
+loyalty_ancova_int_effects &lt;- contrast(
+  loyalty_ancova_int_emm,
+  method = list(&quot;High integrity - Low integrity&quot; = c(-1, 1))
+) %&gt;%
+  as.data.frame()
+
+loyalty_ancova_int_effects
+
+
+commitment_ancova_int_emm &lt;- emmeans(
+  commitment_ancova_model,
+  ~ integrity_cond | ability_cond
+)
+
+commitment_ancova_int_effects &lt;- contrast(
+  commitment_ancova_int_emm,
+  method = list(&quot;High integrity - Low integrity&quot; = c(-1, 1))
+) %&gt;%
+  as.data.frame()
+
+commitment_ancova_int_effects
+
+
+# ==================================================
+# 9. Combine focal simple effects into one table
+# ==================================================
+
+directional_ancova_table &lt;- bind_rows(
+  loyalty_ancova_ben_effects %&gt;%
+    mutate(
+      DV = &quot;Loyalty controlling for commitment&quot;,
+      Focal_effect = &quot;Benevolence&quot;
+    ),
+  
+  loyalty_ancova_int_effects %&gt;%
+    mutate(
+      DV = &quot;Loyalty controlling for commitment&quot;,
+      Focal_effect = &quot;Integrity&quot;
+    ),
+  
+  commitment_ancova_ben_effects %&gt;%
+    mutate(
+      DV = &quot;Commitment controlling for loyalty&quot;,
+      Focal_effect = &quot;Benevolence&quot;
+    ),
+  
+  commitment_ancova_int_effects %&gt;%
+    mutate(
+      DV = &quot;Commitment controlling for loyalty&quot;,
+      Focal_effect = &quot;Integrity&quot;
+    )
+) %&gt;%
+  select(
+    DV,
+    Focal_effect,
+    ability_cond,
+    estimate,
+    SE,
+    df,
+    t.ratio,
+    p.value
+  )
+
+directional_ancova_table
+
+
+# ==================================================
+# 10. Optional: automatic directional summary
+# ==================================================
+
+directional_ancova_summary &lt;- directional_ancova_table %&gt;%
+  group_by(DV, Focal_effect) %&gt;%
+  mutate(
+    strongest_ability_condition = ability_cond[which.max(estimate)],
+    strongest_effect = max(estimate)
+  ) %&gt;%
+  ungroup()
+
+directional_ancova_summary</code></pre></details>
+
+<h3>Results Tables</h3>
+
+<h4>Table 1. ANCOVA predicting loyalty, controlling for commitment</h4>
+<table>
+<thead><tr><th>Effect</th><th>SS</th><th>df</th><th>F</th><th>p</th><th>partial &eta;<sup>2</sup></th></tr></thead>
+<tbody>
+<tr><td>Commitment covariate</td><td>92.87</td><td>1</td><td>132.53</td><td>&lt; .001</td><td>.266</td></tr>
+<tr><td>Ability</td><td>20.41</td><td>2</td><td>14.57</td><td>&lt; .001</td><td>.074</td></tr>
+<tr><td>Benevolence</td><td>112.76</td><td>1</td><td>160.92</td><td>&lt; .001</td><td>.306</td></tr>
+<tr><td>Integrity</td><td>85.68</td><td>1</td><td>122.27</td><td>&lt; .001</td><td>.251</td></tr>
+<tr><td>Ability &times; Benevolence</td><td>0.59</td><td>2</td><td>0.42</td><td>.655</td><td>.002</td></tr>
+<tr><td>Ability &times; Integrity</td><td>5.22</td><td>2</td><td>3.72</td><td>.025</td><td>.020</td></tr>
+<tr><td>Benevolence &times; Integrity</td><td>7.30</td><td>1</td><td>10.42</td><td>.001</td><td>.028</td></tr>
+<tr><td>Ability &times; Benevolence &times; Integrity</td><td>1.36</td><td>2</td><td>0.97</td><td>.380</td><td>.005</td></tr>
+<tr><td>Error</td><td>255.76</td><td>365</td><td></td><td></td><td></td></tr>
+</tbody></table>
+
+<h4>Interpretation</h4>
+<p class="interpretation">When loyalty was the DV and commitment was controlled, commitment was a strong covariate, <em>F</em>(1, 365) = 132.53, <em>p</em> &lt; .001, &eta;<sub>p</sub><sup>2</sup> = .266. Ability, benevolence, and integrity all remained significant predictors of loyalty. The Ability &times; Benevolence interaction was not significant, but the Ability &times; Integrity and Benevolence &times; Integrity interactions were significant. The three-way interaction was not significant.</p>
+
+<h4>Table 2. ANCOVA predicting commitment, controlling for loyalty</h4>
+<table>
+<thead><tr><th>Effect</th><th>SS</th><th>df</th><th>F</th><th>p</th><th>partial &eta;<sup>2</sup></th></tr></thead>
+<tbody>
+<tr><td>Loyalty covariate</td><td>177.97</td><td>1</td><td>132.53</td><td>&lt; .001</td><td>.266</td></tr>
+<tr><td>Ability</td><td>1.71</td><td>2</td><td>0.64</td><td>.529</td><td>.003</td></tr>
+<tr><td>Benevolence</td><td>0.59</td><td>1</td><td>0.44</td><td>.507</td><td>.001</td></tr>
+<tr><td>Integrity</td><td>5.44</td><td>1</td><td>4.05</td><td>.045</td><td>.011</td></tr>
+<tr><td>Ability &times; Benevolence</td><td>3.48</td><td>2</td><td>1.30</td><td>.275</td><td>.007</td></tr>
+<tr><td>Ability &times; Integrity</td><td>8.72</td><td>2</td><td>3.25</td><td>.040</td><td>.017</td></tr>
+<tr><td>Benevolence &times; Integrity</td><td>3.15</td><td>1</td><td>2.35</td><td>.126</td><td>.006</td></tr>
+<tr><td>Ability &times; Benevolence &times; Integrity</td><td>0.18</td><td>2</td><td>0.07</td><td>.934</td><td>&lt; .001</td></tr>
+<tr><td>Error</td><td>490.15</td><td>365</td><td></td><td></td><td></td></tr>
+</tbody></table>
+
+<h4>Interpretation</h4>
+<p class="interpretation">When commitment was the DV and loyalty was controlled, loyalty was a strong covariate, <em>F</em>(1, 365) = 132.53, <em>p</em> &lt; .001, &eta;<sub>p</sub><sup>2</sup> = .266. After controlling for loyalty, ability and benevolence were no longer significant. Integrity remained significant, but the effect was small. The Ability &times; Integrity interaction was significant, while the Ability &times; Benevolence, Benevolence &times; Integrity, and three-way interactions were not significant. Big picture: the IVs retain much more unique predictive power for loyalty than for commitment.</p>
+
+<h3 id="ancova-focal">Focal Two-Way Directional Effects</h3>
+<p class="note">These tables show where the benevolence or integrity effect is strongest across ability conditions.</p>
+
+<h4>Table 3. Loyalty controlling for commitment: Benevolence effect by ability</h4>
+<table>
+<thead><tr><th>Ability condition</th><th>High benevolence &minus; Low benevolence</th><th>SE</th><th>t</th><th>p</th></tr></thead>
+<tbody>
+<tr><td>Low ability</td><td>1.08</td><td>0.16</td><td>6.93</td><td>&lt; .001</td></tr>
+<tr><td>Control ability</td><td>1.26</td><td>0.16</td><td>7.97</td><td>&lt; .001</td></tr>
+<tr><td>High ability</td><td>1.23</td><td>0.15</td><td>8.00</td><td>&lt; .001</td></tr>
+</tbody></table>
+<p class="interpretation">The benevolence effect was positive and significant at all ability levels. It was strongest under control ability, closely followed by high ability, so it was not uniquely strongest under high ability.</p>
+
+<h4>Table 4. Loyalty controlling for commitment: Integrity effect by ability</h4>
+<table>
+<thead><tr><th>Ability condition</th><th>High integrity &minus; Low integrity</th><th>SE</th><th>t</th><th>p</th></tr></thead>
+<tbody>
+<tr><td>Low ability</td><td>0.65</td><td>0.15</td><td>4.25</td><td>&lt; .001</td></tr>
+<tr><td>Control ability</td><td>1.14</td><td>0.16</td><td>7.24</td><td>&lt; .001</td></tr>
+<tr><td>High ability</td><td>1.18</td><td>0.15</td><td>7.97</td><td>&lt; .001</td></tr>
+</tbody></table>
+<p class="interpretation">The integrity effect was positive and significant at all ability levels, and it was directionally strongest under high ability.</p>
+
+<h4>Table 5. Commitment controlling for loyalty: Benevolence effect by ability</h4>
+<table>
+<thead><tr><th>Ability condition</th><th>High benevolence &minus; Low benevolence</th><th>SE</th><th>t</th><th>p</th></tr></thead>
+<tbody>
+<tr><td>Low ability</td><td>-0.07</td><td>0.23</td><td>-0.31</td><td>.758</td></tr>
+<tr><td>Control ability</td><td>-0.36</td><td>0.24</td><td>-1.52</td><td>.130</td></tr>
+<tr><td>High ability</td><td>0.12</td><td>0.23</td><td>0.51</td><td>.608</td></tr>
+</tbody></table>
+<p class="interpretation">After controlling for loyalty, benevolence did not significantly predict commitment at any ability level.</p>
+
+<h4>Table 6. Commitment controlling for loyalty: Integrity effect by ability</h4>
+<table>
+<thead><tr><th>Ability condition</th><th>High integrity &minus; Low integrity</th><th>SE</th><th>t</th><th>p</th></tr></thead>
+<tbody>
+<tr><td>Low ability</td><td>0.09</td><td>0.22</td><td>0.42</td><td>.678</td></tr>
+<tr><td>Control ability</td><td>-0.29</td><td>0.23</td><td>-1.26</td><td>.209</td></tr>
+<tr><td>High ability</td><td>-0.66</td><td>0.22</td><td>-3.01</td><td>.003</td></tr>
+</tbody></table>
+<p class="interpretation">After controlling for loyalty, the integrity effect on commitment was not directionally consistent with the prediction. Under high ability, high integrity predicted lower adjusted commitment than low integrity.</p>
+</section>
+
+<p class="note">Note: Intercepts are omitted from the visible ANOVA and ANCOVA tables to keep the focus on experimental effects and covariates.</p>
+</body>
+</html>
